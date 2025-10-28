@@ -1,12 +1,16 @@
 package org.isaac.lineage.neo4j.kafka.handler.hive;
 
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import lombok.extern.slf4j.Slf4j;
 import org.isaac.lineage.neo4j.annotation.SourceType;
 import org.isaac.lineage.neo4j.domain.LineageMapping;
 import org.isaac.lineage.neo4j.kafka.handler.BaseKafkaHandler;
-import org.isaac.lineage.neo4j.kafka.handler.hive.event.*;
+import org.isaac.lineage.neo4j.kafka.handler.hive.event.HiveHookMessage;
 import org.isaac.lineage.neo4j.utils.JsonUtil;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
@@ -24,6 +28,16 @@ import org.springframework.util.CollectionUtils;
 @Slf4j
 @Component
 public class HiveKafkaHandler implements BaseKafkaHandler {
+
+    private final Map<HiveOperationEnum, HiveOperationHandler> handlerMapping;
+
+    public HiveKafkaHandler(List<HiveOperationHandler> hiveOperationHandlers) {
+        this.handlerMapping = hiveOperationHandlers.stream()
+                .collect(Collectors.toMap(HiveOperationHandler::getOperation,
+                        Function.identity(),
+                        (existing, replacement) -> replacement,
+                        () -> new EnumMap<>(HiveOperationEnum.class)));
+    }
 
     @Override
     public LineageMapping handle(String record) {
@@ -51,25 +65,19 @@ public class HiveKafkaHandler implements BaseKafkaHandler {
         if (CollectionUtils.isEmpty(attributes)) {
             return;
         }
-        switch (HiveOperationEnum.valueOf(hiveHookMessage.getOperationName().toUpperCase())) {
-            case QUERY:
-                QueryHandler.handle(lineageMapping, hiveHookMessage, attributes);
-                break;
-            case CREATETABLE:
-                CreateTableHandler.handle(lineageMapping, hiveHookMessage, attributes);
-                break;
-            case CREATETABLE_AS_SELECT:
-                CreateTableAsHandler.handle(lineageMapping, hiveHookMessage, attributes);
-                break;
-            case DROPTABLE:
-                DropTableHandler.handler(lineageMapping,hiveHookMessage, attributes);
-                break;
-            case LOAD:
-                LoadHandler.handler(lineageMapping,hiveHookMessage, attributes);
-                break;
-            default:
-                break;
+        HiveOperationEnum operationEnum;
+        try {
+            operationEnum = HiveOperationEnum.valueOf(hiveHookMessage.getOperationName().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            log.warn("Unsupported hive operation: {}", hiveHookMessage.getOperationName(), ex);
+            return;
         }
+        HiveOperationHandler operationHandler = handlerMapping.get(operationEnum);
+        if (operationHandler == null) {
+            log.warn("No handler registered for hive operation: {}", operationEnum);
+            return;
+        }
+        operationHandler.handle(lineageMapping, hiveHookMessage, attributes);
     }
 
 }

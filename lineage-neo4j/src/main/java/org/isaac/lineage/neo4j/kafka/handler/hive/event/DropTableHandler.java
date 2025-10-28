@@ -8,7 +8,10 @@ import org.isaac.lineage.neo4j.domain.LineageMapping;
 import org.isaac.lineage.neo4j.domain.node.SchemaNode;
 import org.isaac.lineage.neo4j.domain.node.TableNode;
 import org.isaac.lineage.neo4j.kafka.handler.hive.HiveHookMessage;
+import org.isaac.lineage.neo4j.kafka.handler.hive.HiveOperationEnum;
+import org.isaac.lineage.neo4j.kafka.handler.hive.HiveOperationHandler;
 import org.isaac.lineage.neo4j.utils.LineageUtil;
+import org.springframework.stereotype.Component;
 
 /**
  * <p>
@@ -18,16 +21,19 @@ import org.isaac.lineage.neo4j.utils.LineageUtil;
  * @author isaac 2020/10/14 10:35
  * @since 1.0.0
  */
-public class DropTableHandler {
+@Component
+public class DropTableHandler implements HiveOperationHandler {
 
-    private DropTableHandler() {
-        throw new IllegalStateException();
+    @Override
+    public HiveOperationEnum getOperation() {
+        return HiveOperationEnum.DROPTABLE;
     }
 
+    @Override
     @SuppressWarnings("unchecked")
-    public static void handler(LineageMapping lineageMapping,
-                               HiveHookMessage hiveHookMessage,
-                               Map<String, Object> attributes) {
+    public void handle(LineageMapping lineageMapping,
+                       HiveHookMessage hiveHookMessage,
+                       Map<String, Object> attributes) {
         List<String> dropTableList = (List<String>) attributes.get("dropTable");
         for (String dbAndTable : dropTableList) {
             // 生成node信息
@@ -37,9 +43,9 @@ public class DropTableHandler {
         LineageUtil.doNodeNormal(lineageMapping, hiveHookMessage);
     }
 
-    private static void genAllNode(LineageMapping lineageMapping,
-                                   HiveHookMessage hiveHookMessage,
-                                   String dbAndTable) {
+    private void genAllNode(LineageMapping lineageMapping,
+                            HiveHookMessage hiveHookMessage,
+                            String dbAndTable) {
         // platform cluster
         LineageUtil.genHivePlatformAndClusterNode(lineageMapping, hiveHookMessage);
         String[] splits = dbAndTable.split("\\.");
@@ -51,10 +57,10 @@ public class DropTableHandler {
         genTableNode(lineageMapping, hiveHookMessage, db, table);
     }
 
-    private static void genTableNode(LineageMapping lineageMapping,
-                                     HiveHookMessage hiveHookMessage,
-                                     String db,
-                                     String table) {
+    private void genTableNode(LineageMapping lineageMapping,
+                              HiveHookMessage hiveHookMessage,
+                              String db,
+                              String table) {
         TableNode tableNode = TableNode.builder()
                 .schemaName(db)
                 .tableName(table)
@@ -65,7 +71,7 @@ public class DropTableHandler {
         lineageMapping.getTableNodeList().add(tableNode);
     }
 
-    private static void genSchemaNode(LineageMapping lineageMapping, String db) {
+    private void genSchemaNode(LineageMapping lineageMapping, String db) {
         SchemaNode schemaNode = SchemaNode.builder()
                 .schemaName(db)
                 .build();

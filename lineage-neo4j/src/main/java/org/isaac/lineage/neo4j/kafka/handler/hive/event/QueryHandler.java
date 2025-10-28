@@ -9,8 +9,11 @@ import org.isaac.lineage.neo4j.domain.LineageMapping;
 import org.isaac.lineage.neo4j.domain.NodeQualifiedName;
 import org.isaac.lineage.neo4j.domain.node.TableNode;
 import org.isaac.lineage.neo4j.kafka.handler.hive.HiveHookMessage;
+import org.isaac.lineage.neo4j.kafka.handler.hive.HiveOperationEnum;
+import org.isaac.lineage.neo4j.kafka.handler.hive.HiveOperationHandler;
 import org.isaac.lineage.neo4j.utils.JsonUtil;
 import org.isaac.lineage.neo4j.utils.LineageUtil;
+import org.springframework.stereotype.Component;
 
 /**
  * <p>
@@ -20,15 +23,18 @@ import org.isaac.lineage.neo4j.utils.LineageUtil;
  * @author isaac 2020/10/14 11:19
  * @since 1.0.0
  */
-public class QueryHandler {
+@Component
+public class QueryHandler implements HiveOperationHandler {
 
-    private QueryHandler() {
-        throw new IllegalStateException();
+    @Override
+    public HiveOperationEnum getOperation() {
+        return HiveOperationEnum.QUERY;
     }
 
-    public static void handle(LineageMapping lineageMapping,
-                              HiveHookMessage hiveHookMessage,
-                              Map<String, Object> attributes) {
+    @Override
+    public void handle(LineageMapping lineageMapping,
+                       HiveHookMessage hiveHookMessage,
+                       Map<String, Object> attributes) {
         HiveTableProcessEvent hiveTableProcessEvent = JsonUtil.toObj(JsonUtil.toJson(attributes), HiveTableProcessEvent.class);
         // 生成node信息
         genAllNode(lineageMapping, hiveHookMessage, hiveTableProcessEvent);
@@ -37,9 +43,9 @@ public class QueryHandler {
         LineageUtil.genNormalFieldNode(lineageMapping, hiveHookMessage);
     }
 
-    private static void genAllNode(LineageMapping lineageMapping,
-                                   HiveHookMessage hiveHookMessage,
-                                   HiveTableProcessEvent hiveTableProcessEvent) {
+    private void genAllNode(LineageMapping lineageMapping,
+                            HiveHookMessage hiveHookMessage,
+                            HiveTableProcessEvent hiveTableProcessEvent) {
         // platform cluster
         LineageUtil.genHivePlatformAndClusterNode(lineageMapping, hiveHookMessage);
         // db
@@ -50,9 +56,9 @@ public class QueryHandler {
         HiveTableProcessUtil.genFieldNode(lineageMapping, hiveTableProcessEvent);
     }
 
-    private static void genTableAndProcessNode(LineageMapping lineageMapping,
-                                               HiveHookMessage hiveHookMessage,
-                                               HiveTableProcessEvent hiveTableProcessEvent) {
+    private void genTableAndProcessNode(LineageMapping lineageMapping,
+                                        HiveHookMessage hiveHookMessage,
+                                        HiveTableProcessEvent hiveTableProcessEvent) {
         List<TableNode> tableList = new ArrayList<>();
         List<BaseAttribute> inputs = hiveTableProcessEvent.getInputs();
         List<BaseAttribute> outputs = hiveTableProcessEvent.getOutputs();
@@ -62,10 +68,10 @@ public class QueryHandler {
         lineageMapping.getTableNodeList().addAll(tableList);
     }
 
-    private static void doTwoTableNode(HiveHookMessage hiveHookMessage,
-                                       List<TableNode> tableList,
-                                       List<BaseAttribute> inputs,
-                                       List<BaseAttribute> outputs) {
+    private void doTwoTableNode(HiveHookMessage hiveHookMessage,
+                                List<TableNode> tableList,
+                                List<BaseAttribute> inputs,
+                                List<BaseAttribute> outputs) {
         // 这里 inputs outputs其实都只有一个
         BaseAttribute input = inputs.get(0);
         String inputTable = input.getName();
