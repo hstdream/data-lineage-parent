@@ -9,8 +9,11 @@ import org.isaac.lineage.neo4j.domain.node.ProcessNode;
 import org.isaac.lineage.neo4j.domain.node.SchemaNode;
 import org.isaac.lineage.neo4j.domain.node.TableNode;
 import org.isaac.lineage.neo4j.kafka.handler.hive.HiveHookMessage;
+import org.isaac.lineage.neo4j.kafka.handler.hive.HiveOperationEnum;
+import org.isaac.lineage.neo4j.kafka.handler.hive.HiveOperationHandler;
 import org.isaac.lineage.neo4j.utils.JsonUtil;
 import org.isaac.lineage.neo4j.utils.LineageUtil;
+import org.springframework.stereotype.Component;
 
 /**
  * <p>
@@ -20,23 +23,26 @@ import org.isaac.lineage.neo4j.utils.LineageUtil;
  * @author isaac 2020/10/15 13:45
  * @since 1.0.0
  */
-public class LoadHandler {
+@Component
+public class LoadHandler implements HiveOperationHandler {
 
-    private LoadHandler() {
-        throw new IllegalStateException();
+    @Override
+    public HiveOperationEnum getOperation() {
+        return HiveOperationEnum.LOAD;
     }
 
-    public static void handler(LineageMapping lineageMapping,
-                               HiveHookMessage hiveHookMessage,
-                               Map<String, Object> attributes) {
+    @Override
+    public void handle(LineageMapping lineageMapping,
+                       HiveHookMessage hiveHookMessage,
+                       Map<String, Object> attributes) {
         HiveTableProcessEvent hiveTableProcessEvent = JsonUtil.toObj(JsonUtil.toJson(attributes), HiveTableProcessEvent.class);
         // 生成node信息
         genAllNode(lineageMapping, hiveHookMessage, hiveTableProcessEvent);
     }
 
-    private static void genAllNode(LineageMapping lineageMapping,
-                                   HiveHookMessage hiveHookMessage,
-                                   HiveTableProcessEvent hiveTableProcessEvent) {
+    private void genAllNode(LineageMapping lineageMapping,
+                            HiveHookMessage hiveHookMessage,
+                            HiveTableProcessEvent hiveTableProcessEvent) {
         // platform cluster
         LineageUtil.genHivePlatformAndClusterNode(lineageMapping, hiveHookMessage);
         // db table field process
@@ -46,9 +52,9 @@ public class LoadHandler {
         LineageUtil.genNormalFieldNode(lineageMapping, hiveHookMessage);
     }
 
-    private static void handler(LineageMapping lineageMapping,
-                                HiveHookMessage hiveHookMessage,
-                                HiveTableProcessEvent hiveTableProcessEvent) {
+    private void handler(LineageMapping lineageMapping,
+                         HiveHookMessage hiveHookMessage,
+                         HiveTableProcessEvent hiveTableProcessEvent) {
         // input以及output都是1个
         List<BaseAttribute> outputs = hiveTableProcessEvent.getOutputs();
         String tablePk = null;
